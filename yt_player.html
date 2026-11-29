@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>🎵 播放器（請勿分享此視窗）</title>
+<style>
+  body{margin:0;font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+  header{padding:8px 12px;background:#dc2626;color:#fff;font-weight:800;font-size:14px}
+  #wrap{padding:10px}
+  #player{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+  #player iframe{width:100%;height:100%}
+  #st{margin-top:8px;font-size:14px;line-height:1.5}
+  .lbl{color:#fde047;font-weight:800}
+  .bar{height:6px;background:#334155;border-radius:3px;margin-top:6px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:#f59e0b;transition:width .2s linear}
+  #arm{position:fixed;inset:0;background:rgba(15,23,42,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:9;text-align:center;padding:20px}
+  #arm button{font:inherit;font-size:22px;font-weight:900;padding:16px 28px;border:0;border-radius:14px;background:#f59e0b;color:#111;cursor:pointer}
+</style>
+</head>
+<body>
+<header>⚠ 主持人專用播放器：Teams 請只分享「遊戲視窗」，不要分享這個視窗（聲音一樣會透過「包含電腦音效」傳出去）</header>
+<div id="arm"><button id="armBtn">👆 點一下，啟用播放器聲音</button><div>（瀏覽器規定：新視窗要先被點過一次，才能自動播放有聲音的影片）</div></div>
+<div id="wrap">
+  <div id="player"></div>
+  <div id="st">載入 YouTube 播放器中…</div>
+  <div class="bar"><i id="bar"></i></div>
+</div>
+<script>
+'use strict';
+let armed=false; document.getElementById('armBtn').onclick=()=>{ armed=true; document.getElementById('arm').remove(); try{ window.opener&&window.opener.focus(); }catch(_){} };
+let watchT=null;
+let P=null, ready=false, job=null, stopT=null, fadeT=null, barT=null;
+const st=document.getElementById('st'), bar=document.getElementById('bar');
+const say=h=>{ st.innerHTML=h; };
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const tag=document.createElement('script'); tag.src='https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
+tag.onerror=()=>say('❌ 無法連線到 YouTube，請確認網路。');
+window.onYouTubeIframeAPIReady=()=>{
+  P=new YT.Player('player',{width:'100%',height:'100%',playerVars:{rel:0,playsinline:1,modestbranding:1,origin:location.origin},
+    events:{onReady:()=>{ ready=true; window.sgsReady=true; say('✅ 播放器就緒。回到遊戲視窗按「▶ 播放」即可。'); },
+            onStateChange:onState, onError:onErr}});
+};
+
+function clearTimers(){ clearTimeout(watchT); clearTimeout(stopT); clearInterval(fadeT); clearInterval(barT); bar.style.width='0'; }
+function onState(e){
+  if(!job) return;
+  if(e.data===YT.PlayerState.PLAYING && job.mode==='play' && !job.started){
+    job.started=true; clearTimeout(watchT); const it=job.ids[job.i]; const vid=typeof it==='string'?it:it.id;
+    say(`▶ 播放中：<span class="lbl">${esc(job.label)}</span>（${job.len} 秒，從第 ${job.curStart} 秒）`);
+    try{ job.onState&&job.onState('playing',{vid}); }catch(_){}
+    const t0=Date.now(); barT=setInterval(()=>{ bar.style.width=Math.min(100,(Date.now()-t0)/(job.len*10))+'%'; },200);
+    stopT=setTimeout(fadeOut, Math.max(0,job.len*1000-900));
+  }
+  if(e.data===YT.PlayerState.ENDED){ finish(); }
+}
+function onErr(e){
+  // 2 參數錯誤、5 HTML5 錯誤、100 找不到影片、101/150 擁有者禁止嵌入、153 缺少 referrer
+  if(!job) return;
+  const bi=job.ids[job.i]; const bad=typeof bi==='string'?bi:bi.id;
+  if(job.i < job.ids.length-1){ job.i++; say(`⚠ 影片 ${esc(bad)} 無法播放（代碼 ${e.data}），自動改用備用影片…`); load(); return; }
+  say(`❌ 這首的影片都無法嵌入播放（代碼 ${e.data}）。請在遊戲「設定」貼上其他 YouTube 網址，或載入本機音檔。`);
+  const cb=job.onState; job=null; clearTimers(); try{ cb&&cb('error',{code:e.data}); }catch(_){}
+}
+function load(){
+  const it=job.ids[job.i]; const id=typeof it==='string'?it:it.id; const start=typeof it==='string'?job.start:(+it.start||0); job.curStart=start;
+  if(job.mode==='play'){ P.setVolume(100); P.unMute(); P.loadVideoById({videoId:id,startSeconds:start});
+    clearTimeout(watchT); watchT=setTimeout(()=>{ if(job&&job.mode==='play'&&!job.started){ say('⚠ 影片沒有開始播放：請在這個視窗<b>點一下影片的播放鍵</b>（或上方的啟用按鈕），之後就會正常自動播放。'); try{ job.onState&&job.onState('blocked'); }catch(_){} } },5000); }
+  else P.cueVideoById({videoId:id,startSeconds:start});
+}
+function fadeOut(){ let v=100; fadeT=setInterval(()=>{ v-=12; try{ P.setVolume(Math.max(0,v)); }catch(_){} if(v<=0) finish(); },90); }
+function finish(){ clearTimers(); try{ P.pauseVideo(); P.setVolume(100); }catch(_){} if(job){ const cb=job.onState; const lbl=job.label; job=null; say(`⏸ 已停止：${esc(lbl)}。可以在這裡拖動進度試聽，再回遊戲按「📌 記住位置」。`); try{ cb&&cb('stopped'); }catch(_){} } }
+
+// ===== API（由遊戲視窗呼叫）=====
+window.sgsPlay=o=>{ if(!ready) return; if(job){ const cb=job.onState; job=null; try{cb&&cb('stopped');}catch(_){} } clearTimers(); job={mode:'play',ids:o.ids||[],i:0,start:Math.max(0,+o.start||0),len:Math.max(1,+o.len||8),label:o.label||'',onState:o.onState,started:false}; if(!job.ids.length){ say('沒有影片可播'); return; } say('載入中：'+esc(job.label)); load(); };
+window.sgsCue=o=>{ if(!ready||(job&&job.mode==='play')) return; clearTimers(); job={mode:'cue',ids:o.ids||[],i:0,start:Math.max(0,+o.start||0),len:0,label:o.label||'',started:false}; if(job.ids.length){ load(); say('已預先載入下一首：'+esc(job.label)); } };
+window.sgsStop=()=>{ if(job&&job.mode==='play') finish(); else { clearTimers(); try{ P&&P.pauseVideo(); }catch(_){} } };
+window.sgsGetTime=()=>{ try{ return P.getCurrentTime(); }catch(_){ return null; } };
+</script>
+</body>
+</html>
