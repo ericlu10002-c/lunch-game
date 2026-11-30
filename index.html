@@ -304,7 +304,7 @@ h2{margin:0 0 10px;font-size:1.35em}h3{margin:0 0 8px;font-size:1.1em}
       </div>
       <div style="display:grid;gap:16px">
         <div class="panel">
-          <h3>📝 本張題目（主持人小抄）</h3>
+          <h3>📝 選題目</h3><div class="muted" style="font-size:.85em;margin:-4px 0 8px">按題號 → 題目出現；再按「🎉 揭曉答案」→ 答案出現。這裡不會顯示題目和答案，分享畫面也不會洩題。</div>
           <div id="obsCheat" class="muted"></div>
         </div>
         <div class="panel">
@@ -765,7 +765,7 @@ const SCENES=[
   {title:'熱血時事｜台灣隊棒球應援',icon:'⚾',photo:'obs:ball',qa:[['中間女生拿的白色牌子上寫了什麼？','台灣加油！'],['白色牌子上還畫了什麼小圖案？','國旗'],['照片中有一個人戴著帽子，帽子是什麼顏色？','紅色'],['最左邊的女生臉上戴著什麼？','太陽眼鏡（墨鏡）'],['有人對鏡頭比了什麼手勢？','YA（勝利手勢）'],['右上角綠色指示牌寫的是幾號門？','32 號門（GATE 32）']]},
   {title:'',icon:'📷',custom:true}
 ];
-let obsPhase='cover', obsStop=null, obsLeft=0, obsAns=false;
+let obsPhase='cover', obsStop=null, obsLeft=0, obsAns=false, obsShowQ=false;
 function sceneQA(i){ const sc=SCENES[i]; if(!sc.custom) return sc.qa; return String(S.obs.customQA||'').split('\n').map(l=>l.split('|')).filter(p=>p[0]&&p[0].trim()).map(p=>[p[0].trim(),(p[1]||'').trim()||'（主持人公布）']); }
 function sceneTitle(i){ return SCENES[i].custom?(S.obs.customTitle||'自訂照片'):SCENES[i].title; }
 function obsStopTimer(){ if(obsStop) obsStop(); obsStop=null; }
@@ -777,13 +777,13 @@ RENDER.obs = ()=>{
   const st=$('#obsStage');
   if(obsPhase==='cover') st.innerHTML=`<div class="obs-cover"><div class="ic">${SCENES[i].icon}</div><div class="tt">第 ${i+1} 張：${esc(sceneTitle(i))}</div><div style="font-size:1.3em;margin-top:8px">照片只出現 <b style="color:#fde047">${S.obs.sec} 秒</b>，請睜大眼睛記住細節！</div></div>`;
   else if(obsPhase==='view'||obsPhase==='review'){ st.innerHTML=sceneMarkup(i)+(obsPhase==='view'?ringMarkup(obsLeft,S.obs.sec):''); }
-  else if(obsPhase==='quiz'){ const [qt,qa1]=qa[qi]||['（這張沒有題目）','']; st.innerHTML=`<div class="obs-q"><div class="qn">第 ${i+1} 張・問題 ${qi+1} / ${qa.length}</div><div class="qt">${esc(qt)}</div><div class="qa">${obsAns?'👉 '+esc(qa1):''}</div></div>`; }
+  else if(obsPhase==='quiz'){ const [qt,qa1]=qa[qi]||['（這張沒有題目）','']; st.innerHTML=`<div class="obs-q"><div class="qn">第 ${i+1} 張・問題 ${qi+1} / ${qa.length}</div>${obsShowQ?`<div class="qt">${esc(qt)}</div><div class="qa">${obsAns?'👉 '+esc(qa1):''}</div>`:`<div class="qt" style="opacity:.55">❓</div><div class="qn">準備好了嗎？</div>`}</div>`; }
   const c=$('#obsCtrl');
   c.innerHTML = obsPhase==='cover'?`<button class="gold big" data-act="obsStart">▶ 開始 ${S.obs.sec} 秒觀察</button><select data-k="obsSec">${[5,8,10,15,20].map(s=>`<option value="${s}" ${s==S.obs.sec?'selected':''}>${s} 秒</option>`).join('')}</select>`
     : obsPhase==='view'?`<button data-act="obsSkip">⏭ 提早蓋起來</button>`
-    : obsPhase==='quiz'?`<button data-act="obsQ" data-d="-1" ${qi<=0?'disabled':''}>◀ 上一題</button><button class="pri" data-act="obsAns">${obsAns?'🙈 蓋回答案':'🎉 揭曉答案'}</button><button data-act="obsQ" data-d="1" ${qi>=qa.length-1?'disabled':''}>下一題 ▶</button><span class="spacer"></span><button data-act="obsReview">🖼️ 再看原圖對答案</button>`
+    : obsPhase==='quiz'?`<button data-act="obsQ" data-d="-1" ${qi<=0?'disabled':''}>◀ 上一題</button>${obsShowQ?`<button class="pri" data-act="obsAns">${obsAns?'🙈 蓋回答案':'🎉 揭曉答案'}</button>`:`<button class="gold" data-act="obsShow">❓ 出題目</button>`}<button data-act="obsQ" data-d="1" ${qi>=qa.length-1?'disabled':''}>下一題 ▶</button><span class="spacer"></span><button data-act="obsReview">🖼️ 再看原圖對答案</button>`
     : `<button data-act="obsBackQuiz">◀ 回到題目</button><button data-act="obsRestart">↺ 重新開始這張</button>${i<SCENES.length-1?`<button class="pri" data-act="obsScene" data-i="${i+1}">下一張 ▶</button>`:''}`;
-  $('#obsCheat').innerHTML=qa.length?`<ol style="margin:0;padding-left:1.3em">${qa.map(([a,b],k)=>`<li style="${k===qi&&obsPhase==='quiz'?'font-weight:900;color:#111':''}">${esc(a)} <b style="color:#b45309">→ ${esc(b)}</b></li>`).join('')}</ol><div style="font-size:.85em;margin-top:6px">建議每張問 3 題，時間夠再加問。</div>`:'（沒有題目）';
+  $('#obsCheat').innerHTML=qa.length?`<div class="row" style="flex-wrap:wrap;gap:8px">${qa.map((x,k)=>`<button class="${k===qi&&obsPhase==='quiz'?'pri':''}" data-act="obsPick" data-q="${k}" style="min-width:96px">第 ${k+1} 題</button>`).join('')}</div><div style="font-size:.85em;margin-top:8px">建議每張問 3 題，時間夠再加問。</div>`:'（沒有題目）';
   obsRenderScores();
 };
 function ringMarkup(left,total){ const C=2*Math.PI*45; return `<div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.25)" stroke-width="8"/><circle id="ringArc" cx="50" cy="50" r="45" fill="none" stroke="${left<=3?'#ef4444':'#fde047'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-left/total)}" style="transition:stroke-dashoffset .9s linear"/></svg><b>${left}</b></div>`; }
@@ -1047,10 +1047,12 @@ const ACT = {
   // obs
   obsScene(b){ obsStopTimer(); S.obs.scene=+b.dataset.i; obsPhase='cover'; obsAns=false; save(); RENDER.obs(); },
   obsStart(){ obsStopTimer(); obsPhase='view'; obsLeft=S.obs.sec; RENDER.obs(); SFX.go();
-    obsStop=countdown(S.obs.sec,l=>{ obsLeft=l; const ring=$('#obsStage .ring'); if(ring) ring.outerHTML=ringMarkup(l,S.obs.sec); if(l>0&&l<=3) SFX.last(); else if(l>0&&l<S.obs.sec) SFX.tick(); },()=>{ obsStop=null; SFX.buzz(); obsPhase='quiz'; obsAns=false; S.obs.qi[S.obs.scene]=0; save(); RENDER.obs(); }); },
-  obsSkip(){ obsStopTimer(); obsPhase='quiz'; obsAns=false; S.obs.qi[S.obs.scene]=0; save(); RENDER.obs(); },
+    obsStop=countdown(S.obs.sec,l=>{ obsLeft=l; const ring=$('#obsStage .ring'); if(ring) ring.outerHTML=ringMarkup(l,S.obs.sec); if(l>0&&l<=3) SFX.last(); else if(l>0&&l<S.obs.sec) SFX.tick(); },()=>{ obsStop=null; SFX.buzz(); obsPhase='quiz'; obsAns=false; obsShowQ=false; S.obs.qi[S.obs.scene]=0; save(); RENDER.obs(); }); },
+  obsSkip(){ obsStopTimer(); obsPhase='quiz'; obsAns=false; obsShowQ=false; S.obs.qi[S.obs.scene]=0; save(); RENDER.obs(); },
   obsAns(){ obsAns=!obsAns; if(obsAns) SFX.ding(); RENDER.obs(); },
-  obsQ(b){ const i=S.obs.scene; S.obs.qi[i]=clamp((S.obs.qi[i]||0)+(+b.dataset.d),0,sceneQA(i).length-1); obsAns=false; save(); RENDER.obs(); },
+  obsShow(){ obsShowQ=true; obsAns=false; RENDER.obs(); },
+  obsPick(b){ obsStopTimer(); const i=S.obs.scene; S.obs.qi[i]=+b.dataset.q; obsPhase='quiz'; obsShowQ=true; obsAns=false; save(); RENDER.obs(); },
+  obsQ(b){ const i=S.obs.scene; S.obs.qi[i]=clamp((S.obs.qi[i]||0)+(+b.dataset.d),0,sceneQA(i).length-1); obsAns=false; obsShowQ=false; save(); RENDER.obs(); },
   obsReview(){ obsPhase='review'; RENDER.obs(); }, obsBackQuiz(){ obsPhase='quiz'; RENDER.obs(); },
   obsRestart(){ obsPhase='cover'; obsAns=false; RENDER.obs(); },
   obsPt(b){ const id=b.dataset.id, d=+b.dataset.d; S.obs.scores[id]=Math.max(0,(S.obs.scores[id]||0)+d); if(d>0) SFX.ding(); save(); obsRenderScores(); },
