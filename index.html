@@ -247,7 +247,7 @@ h2{margin:0 0 10px;font-size:1.35em}h3{margin:0 0 8px;font-size:1.1em}
       </div>
       <div class="timeline" id="timeline"></div>
       <div class="tips">
-        <div class="tip" id="ytTip"><b>▶️ 播歌</b>第一次按「播放」時，會跳出一個小的「播放器視窗」。請在裡面點一下黃色按鈕，再把它移到旁邊；Teams 只分享遊戲視窗，<b>不要分享播放器視窗</b>。歌曲已經設定好從副歌開始播。</div>
+        <div class="tip" id="ytTip"><b>▶️ 播歌</b>12 首歌已內建（Apple 官方試聽片段），按「▶ 播放」就會出聲，不需要 YouTube。Teams 分享時記得勾<b>「包含電腦音效」</b>。</div>
         <div class="tip"><b>🔈 Teams 分享一定要開「包含電腦音效」</b>分享時勾選「包含電腦音效」，不然遠端聽不到歌和音效。建議只分享<b style="display:inline">這個瀏覽器視窗</b>，別分享整個螢幕，這樣你在別的視窗查 YouTube 時答案不會被看到。</div>
         <div class="tip"><b>🎯 賓果卡怎麼發？</b>到「設定 → 名單與卡號」填好名字，再按「複製卡號訊息」貼到 Teams 聊天室。<br>北區：把這個 HTML 檔傳給大家，開啟後選「我是玩家」並輸入卡號。<br>南區：直接「列印賓果卡」，每人一張紙本最省事。</div>
         <div class="tip"><b>🧮 連線數不用人工算</b>主持人每題按「答對・全場畫卡」，系統就會依每個人的卡號自動算出連線數排行。玩家自己畫卡只是好玩，最後以主持人這邊的計算為準。</div>
@@ -622,14 +622,27 @@ function renderPuzzle(out, base, mode, lv, fx, fy){
 /* ============ audio clips ============ */
 const player = new Audio(); let clipTimer=null, fadeTimer=null, curAudioId=null, curURL=null;
 function stopClip(){ clearTimeout(clipTimer); clearInterval(fadeTimer); player.pause(); curAudioId=null; updateEq(); }
-function playClip(id,extra=0){
-  const blob=MEDIA['audio:'+id]; if(!blob){ toast('這首還沒有載入音檔'); return; }
-  stopClip(); if(curURL) URL.revokeObjectURL(curURL); curURL=URL.createObjectURL(blob); player.src=curURL; player.volume=1;
-  const start=+S.audioStart[id]||0, len=(+S.clipLen||8)+extra;
-  const go=()=>{ try{player.currentTime=start;}catch(e){} player.play().then(()=>{ curAudioId=id; updateEq();
+function playClip(id,extra=0,pv){
+  const blob=MEDIA['audio:'+id]; if(!blob&&!pv){ toast('這首還沒有載入音檔'); return; }
+  stopClip(); if(curURL){ URL.revokeObjectURL(curURL); curURL=null; }
+  if(blob){ curURL=URL.createObjectURL(blob); player.src=curURL; } else player.src=pv.url;
+  player.volume=1;
+  const start=hasCustomStart(id)?(+S.audioStart[id]||0):(pv?pv.start:0), len=(+S.clipLen||8)+extra;
+  const fail=()=>{ if(pv&&pv.onFail) pv.onFail(); else toast('播放失敗：檔案格式不支援'); };
+  const go=()=>{ player.removeEventListener('error',onErr); try{player.currentTime=start;}catch(e){} player.play().then(()=>{ curAudioId=id; updateEq();
       clipTimer=setTimeout(()=>{ fadeTimer=setInterval(()=>{ player.volume=Math.max(0,player.volume-.1); if(player.volume<=0.01){ stopClip(); } },80); }, Math.max(0,len*1000-800));
-    }).catch(()=>toast('播放失敗：檔案格式不支援')); };
-  if(player.readyState>=1) go(); else player.addEventListener('loadedmetadata',go,{once:true});
+    }).catch(fail); };
+  const onErr=()=>{ player.removeEventListener('loadedmetadata',go); fail(); };
+  if(player.readyState>=1&&blob) go(); else { player.addEventListener('loadedmetadata',go,{once:true}); player.addEventListener('error',onErr,{once:true}); }
+}
+/* ---- Apple 官方 30 秒試聽片段（不需要 YouTube；公司擋 YouTube 時也能播） ---- */
+const PV_BASE='https://audio-ssl.itunes.apple.com/itunes-assets/';
+const PREVIEW = /*PREVIEW_DATA*/{"wenbie":[["AudioPreview211/v4/da/81/f1/da81f153-bd58-4fa6-0adf-5de9750bc12a/mzaf_16564787789955659195.plus.aac.p.m4a",16],["AudioPreview211/v4/12/db/ce/12dbce07-47bc-dc49-05d7-eab7e057af57/mzaf_3837636671161943771.plus.aac.p.m4a",16]],"pengyou":[["AudioPreview221/v4/09/a8/70/09a87081-f79a-beb8-4b6e-7b1da794bb67/mzaf_8921261725966721540.plus.aac.p.m4a",14],["AudioPreview221/v4/ac/fb/45/acfb45f6-86f6-a61d-9585-f6223e2f5293/mzaf_14957491645624046760.plus.aac.p.m4a",8]],"aircs":[["AudioPreview221/v4/8a/02/f5/8a02f59d-4e94-536c-3d1e-20adab97bce2/mzaf_8343421659762866886.plus.aac.p.m4a",7]],"qiannv":[["AudioPreview211/v4/78/ff/e5/78ffe502-e467-56ad-cea4-83c31e32fd56/mzaf_10608578029435831481.plus.aac.p.m4a",0],["AudioPreview221/v4/22/68/77/22687713-6470-2729-dabc-eec30df9af69/mzaf_7705854791644355664.plus.aac.p.m4a",0]],"aiqing":[["AudioPreview221/v4/3d/cb/99/3dcb9961-1452-d4a4-8927-e98175892ff6/mzaf_2552380535491146031.plus.aac.p.m4a",9]],"guyong":[["AudioPreview211/v4/21/95/fc/2195fc03-7b97-ecf2-d94c-565953fbeaf6/mzaf_13364580786128200519.plus.aac.p.m4a",7]],"ruguo":[["AudioPreview211/v4/ed/07/65/ed07651a-f348-3b7c-4aba-d666b3606946/mzaf_5806429344424646657.plus.aac.p.m4a",4]],"kezai":[["AudioPreview221/v4/a5/9d/de/a59dde59-d295-b922-e78c-88b969f61c2d/mzaf_15129751321384603625.plus.aac.p.m4a",6]],"yueliang":[["AudioPreview211/v4/ab/01/88/ab0188c5-2886-bf01-9b8d-fec24228c7dd/mzaf_10591155830993743645.plus.aac.p.m4a",15],["AudioPreview221/v4/e5/d5/c9/e5d5c9a7-1cdc-b173-1309-85bf5bf6f9d0/mzaf_2906661828729312412.plus.aac.p.m4a",15]],"yilu":[["AudioPreview221/v4/bd/cf/0e/bdcf0e46-a51d-3aec-40eb-b7f2040f1d09/mzaf_720666239387398764.plus.aac.p.m4a",0],["AudioPreview221/v4/38/8c/6c/388c6cbb-acd4-ac5e-e301-30ae0e620850/mzaf_2029935992275046637.plus.aac.p.m4a",0]],"xiangjian":[["AudioPreview211/v4/33/6d/6a/336d6aa9-e7f6-8b58-b4a6-9f17bedfac75/mzaf_9727761699704915210.plus.aac.p.m4a",17],["AudioPreview221/v4/43/6e/e0/436ee012-d420-ab19-3049-949c8cf73918/mzaf_16421741614192341654.plus.aac.p.m4a",17]],"shaonian":[["AudioPreview221/v4/24/01/24/2401244a-e406-faf5-0dcb-25f987146f30/mzaf_3941616502173244075.plus.aac.p.m4a",19],["AudioPreview211/v4/0e/2e/20/0e2e2050-97a2-9391-942d-86f81aa158bc/mzaf_11304451896251949891.plus.aac.p.m4a",0]]}/*END_PREVIEW*/;
+function pvItems(id){ return (PREVIEW[id]||[]).map(x=>({url:PV_BASE+x[0],start:x[1]})); }
+function playPreview(id,extra,i=0){
+  const it=pvItems(id)[i];
+  if(!it){ if(CAN_YT&&ytIds(id).length){ toast('試聽片段無法播放，改用 YouTube'); playYT(id,extra); } else toast('⚠ 這首播不出來（網路可能擋住了），請到設定載入本機音檔'); return; }
+  playClip(id,extra,{...it,onFail:()=>playPreview(id,extra,i+1)});
 }
 player.addEventListener('ended',stopClip);
 /* ---- YouTube：在獨立的「播放器視窗」播放（不分享該視窗，答案不會曝光；播放器保持可見，符合 YouTube 嵌入規範） ---- */
@@ -641,16 +654,20 @@ function ytIds(id){ const o=(S.ytOverride||{})[id]; const base=(QMAP[id].yt||[])
 function hasCustomStart(id){ return S.audioStart[id]!=null&&S.audioStart[id]!==''; }
 function startOf(id,vid){ if(hasCustomStart(id)) return +S.audioStart[id]||0; const hit=(QMAP[id].yt||[]).find(x=>x[0]===vid); return hit?hit[1]:0; }
 function ytItems(id){ return ytIds(id).map(v=>({id:v,start:startOf(id,v)})); }
-function shownStart(id){ if(hasCustomStart(id)||songSource(id)!=='yt') return +S.audioStart[id]||0; return startOf(id,ytIds(id)[0]); }
+function shownStart(id){ if(hasCustomStart(id)) return +S.audioStart[id]||0; const s=songSource(id); if(s==='pv') return pvItems(id)[0].start; if(s==='yt') return startOf(id,ytIds(id)[0]); return 0; }
 function ytParse(u){ u=String(u||'').trim(); if(/^[\w-]{11}$/.test(u)) return u; const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/); return m?m[1]:null; }
 function ytAlive(){ try{ return !!(ytWin&&!ytWin.closed&&ytWin.sgsReady); }catch(e){ return false; } }
 function ytOpen(){ try{ if(ytWin&&!ytWin.closed) return ytWin; }catch(e){} ytWin=window.open('yt_player.html','sgs-yt-player','width=600,height=520,left=30,top=60'); if(!ytWin) toast('⚠ 瀏覽器擋住了播放器視窗，請在網址列右側允許「彈出式視窗」'); return ytWin; }
 function ytReady(w){ return new Promise((res,rej)=>{ const t0=Date.now(); (function chk(){ try{ if(w.closed) return rej(new Error('closed')); if(w.sgsReady) return res(w); }catch(e){} if(Date.now()-t0>15000) return rej(new Error('timeout')); setTimeout(chk,150); })(); }); }
-const songSource = id => MEDIA['audio:'+id]?'local':(CAN_YT&&ytIds(id).length?'yt':'none');
+const songSource = id => MEDIA['audio:'+id]?'local':(S.useYT&&CAN_YT&&ytIds(id).length)?'yt':pvItems(id).length?'pv':(CAN_YT&&ytIds(id).length?'yt':'none');
 async function playSong(id,extra=0){
   const src=songSource(id);
   if(src==='local'){ ytStop(); playClip(id,extra); return; }
+  if(src==='pv'){ ytStop(); playPreview(id,extra); return; }
   if(src==='none'){ toast(CAN_YT?'這首沒有可用的音源':'要播 YouTube，請用「啟動遊戲.bat」開啟遊戲'); return; }
+  playYT(id,extra);
+}
+async function playYT(id,extra=0){
   stopClip(); const w=ytOpen(); if(!w) return;
   try{ await ytReady(w); }catch(e){ toast('播放器視窗沒有回應，請確認網路連線'); return; }
   const q=QMAP[id];
@@ -676,7 +693,7 @@ const RENDER = {};
 
 /* ---- home ---- */
 RENDER.home = ()=>{
-  const yt=$('#ytTip'); if(yt){ yt.style.background=CAN_YT?'#ecfdf5':'#fef2f2'; yt.querySelector('b').textContent=CAN_YT?'✅ 可以直接播 YouTube 歌曲':'⚠ 目前不能播 YouTube'; }
+  const yt=$('#ytTip'); if(yt){ yt.style.background='#ecfdf5'; yt.querySelector('b').textContent='✅ 歌曲已內建'; }
   $('#cntN').textContent=S.roster.filter(p=>p.region==='N').length; $('#cntS').textContent=S.roster.filter(p=>p.region==='S').length;
   const now=new Date(), hm=now.getHours()*60+now.getMinutes(); const toM=s=>{const [h,m]=s.split(':').map(Number);return h*60+m;};
   $('#timeline').innerHTML=SCHEDULE.map(it=>`<div class="tl ${hm>=toM(it.s)&&hm<toM(it.e)?'now':''}"><div class="t">${it.s} – ${it.e}</div><div><b>${it.t}</b><div class="muted">${it.d}</div></div><button class="sm" data-go="${it.go}">前往</button></div>`).join('');
@@ -705,7 +722,7 @@ RENDER.bingo = ()=>{
            :`<div class="song-msg">要播 YouTube 歌曲，請關掉這頁，改用資料夾裡的<b>「啟動遊戲.bat」</b>開啟<br>（直接雙擊 HTML 檔時，YouTube 會拒絕播放）。<br>或到「⚙️ 設定 → 歌曲音源」載入本機音檔。</div>`}
       ${timerOverlay(other)}
     </div>
-    <div class="toolbar"><span class="chip">${src==='local'?'💾 本機音檔':src==='yt'?'▶️ YouTube（在獨立播放器視窗）':'🔇 無音源'}</span><span class="muted">片段起點</span><input type="number" min="0" step="1" value="${shownStart(q.id)}" data-k="astart" ${has?'':'disabled'}> 秒
+    <div class="toolbar"><span class="chip">${src==='local'?'💾 本機音檔':src==='pv'?'🍎 Apple 官方試聽片段':src==='yt'?'▶️ YouTube（在獨立播放器視窗）':'🔇 無音源'}</span><span class="muted">片段起點</span><input type="number" min="0" step="1" value="${shownStart(q.id)}" data-k="astart" ${has?'':'disabled'}> 秒
       <button class="sm" data-act="pinStart" data-id="${q.id}" ${has?'':'disabled'} title="試聽時拖到副歌，再按這顆記住位置">📌 用目前播放位置當起點</button></div>`;
   } else {
     const mode=S.picMode[q.id]||q.mode, lv=rev?LV_MAX:(S.picLevel[q.id]??0);
@@ -863,14 +880,15 @@ RENDER.settings = ()=>{
   </div>
 
   <div class="panel"><h2>🎵 歌曲音源（遊戲一）</h2>
-    <div class="note">${CAN_YT?'✅ 目前用網址開啟，可以直接播 YouTube。':HOSTED?'⚠ 這是網頁連結版，平台不允許嵌入 YouTube。請載入本機音檔，或在主持人電腦改用「啟動遊戲.bat」版本。':'⚠ 目前是直接雙擊 HTML 檔開啟，YouTube 會拒絕播放。請改用資料夾裡的<b>「啟動遊戲.bat」</b>。'}<br>
-      <b>播放順序：</b>有載入本機音檔就播音檔，沒有就播 YouTube 官方 MV。YouTube 會在另一個小的<b>「播放器視窗」</b>播放，Teams 只分享遊戲視窗，答案就不會曝光。電腦聲音照樣會傳出去，記得勾「包含電腦音效」。<br>
-      <b>設定副歌起點：</b>按「▶ 試聽」，在播放器視窗把進度拖到副歌，再按「📌 記住位置」。每首已經內建 1～2 支備用影片，第一支不能播時會自動換下一支。</div>
+    <div class="note"><b>✅ 12 首歌都已內建，不用另外準備。</b>預設播放 Apple 官方的試聽片段，<b>公司擋 YouTube 也能播</b>，而且直接在遊戲視窗出聲，不會跳出小視窗。Teams 分享時記得勾「包含電腦音效」。<br>
+      <b>播放順序：</b>本機音檔 → Apple 試聽片段 → YouTube（前面的播不出來時會自動換下一個）。<br>
+      <b>調整起點：</b>按「▶ 試聽」，聽到想要的地方按「📌 記住位置」，或直接改「起點」秒數。</div>
+    ${CAN_YT?`<label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" data-k="useYT" ${S.useYT?'checked':''}> 改用 YouTube 播放（需要能開 YouTube 的網路，會跳出播放器小視窗）</label>`:''}
     <div class="row" style="margin:10px 0"><span class="btn file-lbl">📂 一次載入多個本機音檔（選用）<input type="file" accept="audio/*" multiple data-k="bulkAudio"></span>
       <label>每次播放 <input type="number" min="3" max="30" data-k="clipLen" value="${S.clipLen}"> 秒</label>
       <label>作答時間 <input type="number" min="3" max="60" data-k="answerSec" value="${S.answerSec}"> 秒</label>
-      ${CAN_YT?'<button class="sm" data-act="ytOpenBtn">🪟 開啟播放器視窗</button>':''}</div>
-    <div class="media-list">${songs.map(q=>{const has=MEDIA['audio:'+q.id];const src=songSource(q.id);return `<div class="mitem"><div><b>〈${esc(q.title)}〉</b> <span class="muted">${esc(q.artist)}</span><br>${has?`<span class="ok-dot">● 本機音檔</span> <span class="muted" style="font-size:.8em">${esc(has.name||'')}</span>`:src==='yt'?'<span class="ok-dot">● YouTube</span>':'<span class="no-dot">○ 需用啟動遊戲.bat 開啟</span>'}
+      ${CAN_YT&&S.useYT?'<button class="sm" data-act="ytOpenBtn">🪟 開啟播放器視窗</button>':''}</div>
+    <div class="media-list">${songs.map(q=>{const has=MEDIA['audio:'+q.id];const src=songSource(q.id);return `<div class="mitem"><div><b>〈${esc(q.title)}〉</b> <span class="muted">${esc(q.artist)}</span><br>${has?`<span class="ok-dot">● 本機音檔</span> <span class="muted" style="font-size:.8em">${esc(has.name||'')}</span>`:src==='pv'?'<span class="ok-dot">● Apple 試聽片段</span>':src==='yt'?'<span class="ok-dot">● YouTube</span>':'<span class="no-dot">○ 沒有音源</span>'}
         <div style="margin-top:4px"><input type="text" style="width:100%;font-size:.85em" placeholder="貼上其他 YouTube 網址（選用）" data-k="yturl" data-id="${q.id}" value="${esc((S.ytOverride||{})[q.id]?'https://youtu.be/'+S.ytOverride[q.id]:'')}"></div></div>
       <div class="row"><button class="sm gold" data-act="testClip" data-id="${q.id}" ${src==='none'?'disabled':''}>▶ 試聽</button><button class="sm" data-act="stopClip">■</button><label class="muted">起點 <input type="number" min="0" data-k="astartS" data-id="${q.id}" value="${shownStart(q.id)}"> 秒</label><button class="sm" data-act="pinStart" data-id="${q.id}">📌 記住位置</button>
         <span class="btn sm file-lbl">本機音檔<input type="file" accept="audio/*" data-k="audio" data-id="${q.id}"></span>${has?`<button class="sm bad" data-act="delMedia" data-k="audio:${q.id}">移除音檔</button>`:''}<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${ytIds(q.id)[0]}">YouTube 原影片</a></div></div>`;}).join('')}</div>
@@ -1076,6 +1094,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',async e=>{
   const t=e.target, k=t.dataset.k; if(!k) return;
   if(k==='yturl'){ const v=t.value.trim(); S.ytOverride=S.ytOverride||{}; if(!v){ delete S.ytOverride[t.dataset.id]; save(); toast('已恢復內建影片'); RENDER.settings(); } else { const id=ytParse(v); if(id){ S.ytOverride[t.dataset.id]=id; save(); toast('已改用這支影片'); RENDER.settings(); } else toast('看不懂這個網址，請貼 YouTube 影片網址'); } }
+  else if(k==='useYT'){ S.useYT=t.checked; save(); stopSong(); RENDER.settings(); }
   else if(k==='usePhotos'){ S.usePhotos=t.checked; for(const k2 in BASE) delete BASE[k2]; save(); RENDER.settings(); }
   else if(k==='astart'){ S.audioStart[curQ().id]=Math.max(0,+t.value||0); save(); }
   else if(k==='astartS'){ S.audioStart[t.dataset.id]=Math.max(0,+t.value||0); save(); }
